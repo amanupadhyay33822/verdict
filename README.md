@@ -61,6 +61,9 @@ cp .env.example .env            # optional; sensible defaults are built in
 # Create the database schema (see "Database schema & migrations" below):
 alembic upgrade head
 
+# (optional) seed demo accounts + sample inventory — see "Demo accounts":
+python seed.py
+
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -146,13 +149,16 @@ Illegal transitions are rejected with HTTP 400.
 
 ## API documentation
 
-Three equivalent forms are provided:
+Two forms of **Swagger** documentation, plus a Postman collection:
 
 | Form | Where |
 |------|-------|
-| **Swagger UI** (interactive, live) | http://localhost:8000/docs while the server runs |
-| **OpenAPI 3.1 spec** | [`docs/openapi.json`](docs/openapi.json) — import into any OpenAPI tool |
+| **Swagger UI — live** | http://localhost:8000/docs while the backend runs (try requests directly) |
+| **Swagger UI — standalone** | [`docs/swagger.html`](docs/swagger.html) — open in any browser; the OpenAPI 3.1 spec is embedded inline, no server needed |
 | **Postman collection** | [`docs/Verdict.postman_collection.json`](docs/Verdict.postman_collection.json) |
+
+In Swagger UI, click **Authorize** and paste a Bearer token from
+`POST /api/auth/login` to call the protected endpoints.
 
 The Postman collection covers all endpoints grouped by role and is **runnable
 top-to-bottom**: each request's test script captures tokens and IDs
@@ -160,6 +166,21 @@ top-to-bottom**: each request's test script captures tokens and IDs
 variables, so a fresh run walks the whole lifecycle. Set the `base_url` variable
 if you're not on `localhost:8000`. The WebSocket stream is documented in the
 collection description (Postman → New → WebSocket Request).
+
+## Demo accounts
+
+Run the seed script (`python seed.py`, from the backend setup above) to create
+these accounts and some sample inventory. **All three share the password `123`.**
+
+| Role | Email | Password |
+|------|-------|----------|
+| Store Manager | `manager@test.com` | `123` |
+| Customer | `customer@test.com` | `123` |
+| Delivery Rider | `rider@test.com` | `123` |
+
+The seed also creates a dark store (**Indiranagar Hub**) owned by the manager,
+stocked with Fresh Milk, Brown Bread, Farm Eggs, and Bananas — so the Customer
+app has products to search the moment you log in.
 
 ## Data models
 
