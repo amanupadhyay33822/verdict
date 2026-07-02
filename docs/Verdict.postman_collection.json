@@ -1,0 +1,283 @@
+{
+  "info": {
+    "_postman_id": "b1f3c2a4-8d5e-4c7a-9f21-verdict000001",
+    "name": "Verdict — Dark Store Delivery API",
+    "description": "End-to-end collection for the Verdict quick-commerce backend.\n\n## How to run\n1. Start the backend (`uvicorn app.main:app --port 8000`) and Redis.\n2. Set the `base_url` collection variable if not on localhost:8000.\n3. Run the folders top-to-bottom (Auth → Store Manager → Customer → Delivery Rider), or use the Collection Runner. Each request's test script captures tokens and IDs (`manager_token`, `customer_token`, `rider_token`, `store_id`, `product_id`, `order_id`) into collection variables, so later requests just work.\n\n## Real-time (WebSocket)\nThe live-orders stream is a WebSocket, not REST:\n`WS {{ws_url}}/ws/stores/{{store_id}}/live-orders?token={{manager_token}}`\nOpen it in Postman via **New → WebSocket Request**. On connect it sends a `snapshot`; each new order arrives as a `new_order` message (Redis Pub/Sub).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:8000" },
+    { "key": "ws_url", "value": "ws://localhost:8000" },
+    { "key": "manager_token", "value": "" },
+    { "key": "customer_token", "value": "" },
+    { "key": "rider_token", "value": "" },
+    { "key": "store_id", "value": "" },
+    { "key": "product_id", "value": "" },
+    { "key": "order_id", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1 · Auth & Onboarding",
+      "item": [
+        {
+          "name": "Register — Store Manager",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/auth/register", "host": ["{{base_url}}"], "path": ["api", "auth", "register"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"manager@test.com\",\n  \"password\": \"123\",\n  \"role\": \"STORE_MANAGER\"\n}" }
+          }
+        },
+        {
+          "name": "Register — Customer",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/auth/register", "host": ["{{base_url}}"], "path": ["api", "auth", "register"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"customer@test.com\",\n  \"password\": \"123\",\n  \"role\": \"CUSTOMER\"\n}" }
+          }
+        },
+        {
+          "name": "Register — Delivery Rider",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/auth/register", "host": ["{{base_url}}"], "path": ["api", "auth", "register"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"rider@test.com\",\n  \"password\": \"123\",\n  \"role\": \"DELIVERY_RIDER\"\n}" }
+          }
+        },
+        {
+          "name": "Login — Store Manager",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('200 OK', () => pm.response.code === 200);",
+              "pm.collectionVariables.set('manager_token', pm.response.json().token);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"manager@test.com\",\n  \"password\": \"123\"\n}" }
+          }
+        },
+        {
+          "name": "Login — Customer",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('200 OK', () => pm.response.code === 200);",
+              "pm.collectionVariables.set('customer_token', pm.response.json().token);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"customer@test.com\",\n  \"password\": \"123\"\n}" }
+          }
+        },
+        {
+          "name": "Login — Delivery Rider",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('200 OK', () => pm.response.code === 200);",
+              "pm.collectionVariables.set('rider_token', pm.response.json().token);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": { "raw": "{{base_url}}/api/auth/login", "host": ["{{base_url}}"], "path": ["api", "auth", "login"] },
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"rider@test.com\",\n  \"password\": \"123\"\n}" }
+          }
+        },
+        {
+          "name": "Me (current user)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{manager_token}}" }],
+            "url": { "raw": "{{base_url}}/api/auth/me", "host": ["{{base_url}}"], "path": ["api", "auth", "me"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 · Store Manager",
+      "item": [
+        {
+          "name": "Create Dark Store",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('201 Created', () => pm.response.code === 201);",
+              "pm.collectionVariables.set('store_id', pm.response.json().id);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{manager_token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/stores", "host": ["{{base_url}}"], "path": ["api", "stores"] },
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Zepto DarkStore Hub 1\",\n  \"latitude\": 12.9716,\n  \"longitude\": 77.5946\n}" }
+          }
+        },
+        {
+          "name": "List My Stores",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{manager_token}}" }],
+            "url": { "raw": "{{base_url}}/api/stores", "host": ["{{base_url}}"], "path": ["api", "stores"] }
+          }
+        },
+        {
+          "name": "Create Product",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('201 Created', () => pm.response.code === 201);",
+              "pm.collectionVariables.set('product_id', pm.response.json().id);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{manager_token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/products", "host": ["{{base_url}}"], "path": ["api", "products"] },
+            "body": { "mode": "raw", "raw": "{\n  \"store_id\": {{store_id}},\n  \"name\": \"Fresh Milk 1L\",\n  \"price\": 60.00,\n  \"stock_quantity\": 50\n}" }
+          }
+        },
+        {
+          "name": "Update Product (edit price/stock)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{manager_token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/products/{{product_id}}", "host": ["{{base_url}}"], "path": ["api", "products", "{{product_id}}"] },
+            "body": { "mode": "raw", "raw": "{\n  \"price\": 62.50,\n  \"stock_quantity\": 40\n}" }
+          }
+        },
+        {
+          "name": "Get Store Orders (active)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{manager_token}}" }],
+            "url": { "raw": "{{base_url}}/api/stores/{{store_id}}/orders", "host": ["{{base_url}}"], "path": ["api", "stores", "{{store_id}}", "orders"] }
+          }
+        },
+        {
+          "name": "Update Order Status → PACKING",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{manager_token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/orders/{{order_id}}/status", "host": ["{{base_url}}"], "path": ["api", "orders", "{{order_id}}", "status"] },
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"PACKING\"\n}" }
+          }
+        },
+        {
+          "name": "Update Order Status → DISPATCHED",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{manager_token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/orders/{{order_id}}/status", "host": ["{{base_url}}"], "path": ["api", "orders", "{{order_id}}", "status"] },
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"DISPATCHED\"\n}" }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 · Customer",
+      "item": [
+        {
+          "name": "Search Products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/products/search?q=milk",
+              "host": ["{{base_url}}"],
+              "path": ["api", "products", "search"],
+              "query": [{ "key": "q", "value": "milk" }]
+            }
+          }
+        },
+        {
+          "name": "Place Order",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [
+              "pm.test('201 Created', () => pm.response.code === 201);",
+              "pm.collectionVariables.set('order_id', pm.response.json().id);"
+            ] } }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{customer_token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/orders", "host": ["{{base_url}}"], "path": ["api", "orders"] },
+            "body": { "mode": "raw", "raw": "{\n  \"customer_latitude\": 12.9720,\n  \"customer_longitude\": 77.5950,\n  \"items\": [\n    { \"product_id\": {{product_id}}, \"quantity\": 2 }\n  ]\n}" }
+          }
+        },
+        {
+          "name": "My Orders",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{customer_token}}" }],
+            "url": { "raw": "{{base_url}}/api/orders/mine", "host": ["{{base_url}}"], "path": ["api", "orders", "mine"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 · Delivery Rider",
+      "item": [
+        {
+          "name": "Available Deliveries (DISPATCHED)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{rider_token}}" }],
+            "url": { "raw": "{{base_url}}/api/delivery/orders/available", "host": ["{{base_url}}"], "path": ["api", "delivery", "orders", "available"] }
+          }
+        },
+        {
+          "name": "Accept Delivery",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{rider_token}}" }],
+            "url": { "raw": "{{base_url}}/api/delivery/orders/{{order_id}}/accept", "host": ["{{base_url}}"], "path": ["api", "delivery", "orders", "{{order_id}}", "accept"] }
+          }
+        },
+        {
+          "name": "My Deliveries",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{rider_token}}" }],
+            "url": { "raw": "{{base_url}}/api/delivery/orders/mine", "host": ["{{base_url}}"], "path": ["api", "delivery", "orders", "mine"] }
+          }
+        },
+        {
+          "name": "Mark as Delivered",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{rider_token}}" }
+            ],
+            "url": { "raw": "{{base_url}}/api/orders/{{order_id}}/deliver", "host": ["{{base_url}}"], "path": ["api", "orders", "{{order_id}}", "deliver"] },
+            "body": { "mode": "raw", "raw": "{\n  \"status\": \"DELIVERED\"\n}" }
+          }
+        }
+      ]
+    }
+  ]
+}
